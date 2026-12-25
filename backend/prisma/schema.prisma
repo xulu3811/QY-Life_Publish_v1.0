@@ -1,0 +1,840 @@
+// 清远智慧同城生活服务平台 V2.0 (商业正式版) 数据模型
+// 严格遵循纯撮合红线：无电商购物车/物流表、无人民币可提现资金池、身份证不可逆 HMAC 存证、财务金额整数分
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ================= 账户与鉴权 =================
+
+model User {
+  id                  String    @id @default(cuid())
+  phone               String    @unique
+  email               String?   @unique
+  passwordHash        String? // bcrypt 哈希；新用户强制设密
+  nickname            String
+  avatar              String?
+  membershipTier      String    @default("free") // free | vip | premium | merchant_vip_month | merchant_vip_quarter
+  membershipUntil     DateTime?
+  role                String    @default("USER_PERSONAL") // USER_PERSONAL | MERCHANT_VERIFIED
+  privileges          Json?     @default("{}") // 动态个人权益（urgent_tags 等）
+  freeQuota           Int       @default(3)
+  paidQuota           Int       @default(0)
+  vipExpireAt         DateTime?
+  status              String    @default("active") // active | muted | banned
+  tokenVersion        Int       @default(1) // 全局秒级会话吊销版本号
+  realNameStatus      String    @default("none") // none | pending | verified | rejected | revoked
+  realNameEncrypted   String? // AES-256-GCM 加密的真实姓名
+  idCardMasked        String? // 脱敏身份证号（如 4418**********1234）
+  idCardHmac          String?   @unique // HMAC-SHA256(idCard, KYC_PEPPER) 不可逆防重索引
+  points              Int       @default(0)
+  followersCount      Int       @default(0)
+  followingCount      Int       @default(0)
+  favoritesCount      Int       @default(0)
+  footprintsCount     Int       @default(0)
+  identityType        String    @default("NORMAL") // NORMAL | LANDLORD | HR | MERCHANT
+  creditScore         Int       @default(100)
+  profileReviewStatus String    @default("APPROVED") // APPROVED | PENDING_MANUAL | REJECTED
+  pendingNickname     String?
+  pendingAvatar       String?
+  profileReviewNote   String?
+  deletionRequestedAt DateTime? // 个保法 15 天注销冷静期起点
+  deletedAt           DateTime? // 注销匿名化时间
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  addresses              Address[]
+  posts                  Post[]
+  dynamicPosts           DynamicPost[]
+  favorites              Favorite[]
+  footprints             Footprint[]
+  following              Follow[]               @relation("UserFollowing")
+  followers              Follow[]               @relation("UserFollowers")
+  notifications          Notification[]
+  subscriptions          Subscription[]
+  ownedMerchants         Merchant[]             @relation("MerchantOwner")
+  merchantInfo           MerchantInfo?
+  merchantCertification  MerchantCertification?
+  quotaLogs              QuotaLedger[]
+  billingOrders          BillingOrder[]
+  valueAddedLogs         ValueAddedLog[]
+  friendRequestsSent     FriendRequest[]        @relation("RequestSender")
+  friendRequestsRecv     FriendRequest[]        @relation("RequestReceiver")
+  friendshipsAsUser      Friendship[]           @relation("FriendshipUser")
+  friendshipsAsFriend    Friendship[]           @relation("FriendshipFriend")
+  wallet                 UserWallet?
+  walletLogs             WalletLog[]
+  signInRecord           UserSignInRecord?
+  reports                Report[]
+  promotions             PromotionTask[]
+  merchantWallet         MerchantWallet?
+  cardTransactions       CardTransaction[]
+  devices                UserDeviceLogin[]
+  kycRecords             UserKycRecord[]
+  moderationLogs         ModerationLog[]
+  contactRevealsMade     ContactRevealLog[]     @relation("ContactRevealViewer")
+  contactRevealsReceived ContactRevealLog[]     @relation("ContactRevealPublisher")
+  blacklist              UserBlacklist[]        @relation("BlockerUser")
+  blockedBy              UserBlacklist[]        @relation("BlockedUser")
+
+  @@index([status])
+  @@index([realNameStatus])
+  @@index([createdAt])
+}
+
+model UserKycRecord {
+  id                 String    @id @default(cuid())
+  userId             String
+  idCardHmac         String // HMAC-SHA256 不可逆摘要
+  idCardMasked       String // 脱敏显示 4418**********1234
+  realNameEncrypted  String // AES-256-GCM 加密姓名
+  frontPrivateKey    String? // 私有存储相对键（非 public 目录）
+  backPrivateKey     String?
+  handheldPrivateKey String?
+  status             String    @default("PENDING") // PENDING | APPROVED | REJECTED | REVOKED
+  reviewedByAdminId  String?
+  reviewNote         String?
+  reviewedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewedByAdmin AdminUser? @relation(fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([idCardHmac])
+  @@index([status, createdAt])
+}
+
+model UserBlacklist {
+  id            String   @id @default(cuid())
+  userId        String
+  blockedUserId String
+  createdAt     DateTime @default(now())
+
+  user        User @relation("BlockerUser", fields: [userId], references: [id], onDelete: Cascade)
+  blockedUser User @relation("BlockedUser", fields: [blockedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, blockedUserId])
+  @@index([userId])
+}
+
+enum MerchantCertStatus {
+  DRAFT
+  PENDING_REVIEW
+  REJECTED
+  APPROVED
+  REVOKED
+  SUSPENDED
+}
+
+model MerchantCertification {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  status             MerchantCertStatus @default(DRAFT)
+  certType           String             @default("ENTERPRISE") // ENTERPRISE | INDIVIDUAL
+  storeName          String
+  categoryId         String
+  contactName        String
+  contactPhone       String
+  businessLicenseKey String? // 私有合规存储相对键（营业执照）
+  storePhotos        String             @default("[]") // JSON 公开门头照数组
+  rejectReason       String?
+  expireAt           DateTime? // 资质年审到期时间
+  lastConfirmedAt    DateTime? // 季度保活确认时间
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model VerificationCode {
+  id        String   @id @default(cuid())
+  phone     String // 手机号或绑定邮箱
+  code      String
+  purpose   String   @default("login") // register | login | reset_password | bind_phone | bind_email
+  attempts  Int      @default(0) // 校验失败次数，>=5 自动作废
+  expiresAt DateTime
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone, purpose, consumed])
+  @@index([expiresAt])
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  phone     String
+  tag       String   @default("家")
+  address   String
+  province  String?
+  city      String?
+  district  String?
+  town      String?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ================= 本地认证商家（纯信息展示与撮合，无电商配送与现金池） =================
+
+model Merchant {
+  id          String   @id @default(cuid())
+  externalId  String?  @unique
+  name        String
+  rating      Float    @default(5.0)
+  avgPrice    Int      @default(0) // 人均参考价（整数分，仅展示）
+  tags        String   @default("[]") // JSON 标签数组
+  logo        String
+  banner      String
+  category    String?
+  province    String?
+  city        String?
+  district    String?
+  town        String?
+  description String
+  address     String
+  phone       String
+  status      String   @default("active") // active | offline | pending
+  ownerId     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts Post[]
+  owner User?  @relation("MerchantOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([status, district, town])
+  @@index([ownerId])
+}
+
+model MerchantInfo {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  shopName      String
+  shopLogo      String?
+  shopBanner    String?
+  address       String
+  province      String?
+  city          String?
+  district      String?
+  town          String?
+  contactPhone  String
+  businessHours String?
+  licenseKey    String? // 私有存储营业执照键
+  verifyStatus  String   @default("PENDING") // PENDING | APPROVED | REJECTED | REVOKED
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ================= 分类与免发版动态属性表单 =================
+
+model Category {
+  id              String  @id @default(cuid())
+  name            String
+  icon            String?
+  iconUrl         String?
+  parentId        String?
+  sortOrder       Int     @default(0)
+  isLeaf          Boolean @default(false)
+  isActive        Boolean @default(true)
+  isHot           Boolean @default(false)
+  attributeSchema String  @default("[]") // JSON DynamicField[]，驱动端云一体免发版表单与筛选
+
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children Category[] @relation("CategoryHierarchy")
+  posts    Post[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+  @@index([isActive])
+  @@index([isHot])
+}
+
+// ================= 同城信息发布（8 态标准生命周期 FSM） =================
+
+enum PostType {
+  CLASSIFIED
+  MOMENT
+}
+
+model Post {
+  id                 String    @id @default(cuid())
+  userId             String
+  publisherType      String    @default("INDIVIDUAL") // INDIVIDUAL | MERCHANT
+  merchantId         String?
+  listingType        String    @default("GOODS") // GOODS | SERVICE
+  postType           PostType  @default(CLASSIFIED)
+  likeCount          Int       @default(0)
+  viewCount          Int       @default(0)
+  contactRevealCount Int       @default(0) // 留资统计：联系方式查看次数
+  isSponsored        Boolean   @default(false)
+  category           String
+  categoryId         String?
+  title              String
+  description        String
+  priceType          String    @default("EXACT") // EXACT | RANGE | NEGOTIABLE | FREE
+  priceCents         Int? // 单价（整数分）
+  priceMinCents      Int? // 区间最低价（整数分）
+  priceMaxCents      Int? // 区间最高价（整数分）
+  priceUnit          String? // 单位（如 元/月、万元、元/次）
+  contactPhone       String? // 仅通过受控 /contact-reveal 接口脱敏或频控下发，严禁列表裸露
+  contactWechat      String?
+  images             String    @default("[]") // JSON 图片 URL 数组
+  province           String?
+  city               String?
+  district           String?
+  town               String?
+  streetAddress      String?
+  attributes         Json      @default("{}") // 无模式 JSONB 动态属性
+  status             String    @default("PENDING_MANUAL") // DRAFT | PENDING_AI | PENDING_MANUAL | PUBLISHED | PAUSED | EXPIRED | REJECTED | TAKEN_DOWN
+  reviewNote         String?
+  sellerType         String    @default("INDIVIDUAL") // INDIVIDUAL | MERCHANT
+  marketingHook      String?
+  isFeatured         Boolean   @default(false)
+  topic              String?
+  isUrgent           Boolean   @default(false)
+  isTop              Boolean   @default(false)
+  topScope           String? // TOWN | DISTRICT | CITY
+  topExpireAt        DateTime?
+  refreshedAt        DateTime  @default(now())
+  textHash           String?
+  imageHashes        String    @default("[]")
+  isShadowBanned     Boolean   @default(false)
+  expireAt           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  merchant       Merchant?          @relation(fields: [merchantId], references: [id], onDelete: SetNull)
+  categoryRel    Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  favorites      Favorite[]
+  footprints     Footprint[]
+  valueAddedLogs ValueAddedLog[]
+  promotions     PromotionTask[]
+  contactReveals ContactRevealLog[]
+
+  @@index([userId])
+  @@index([category])
+  @@index([categoryId])
+  @@index([status, category])
+  @@index([status, district, town, isTop, refreshedAt])
+  @@index([isShadowBanned, status, createdAt])
+  @@index([textHash])
+  @@index([expireAt])
+  @@index([attributes], type: Gin)
+}
+
+model ContactRevealLog {
+  id              String   @id @default(cuid())
+  postId          String
+  viewerUserId    String
+  publisherUserId String
+  channel         String   @default("PHONE") // PHONE | WECHAT | CHAT
+  createdAt       DateTime @default(now())
+
+  post          Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  viewerUser    User @relation("ContactRevealViewer", fields: [viewerUserId], references: [id], onDelete: Cascade)
+  publisherUser User @relation("ContactRevealPublisher", fields: [publisherUserId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@index([viewerUserId, createdAt])
+  @@index([publisherUserId, createdAt])
+}
+
+// ================= 商业推广与虚拟货币账本（整数分 + onDelete: Restrict 防删保护） =================
+
+model PromotionTask {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  type      String // TOP | BUMP | TAG
+  scope     String   @default("CITY") // TOWN | DISTRICT | CITY
+  status    String   @default("ACTIVE") // ACTIVE | EXPIRED | CANCELLED
+  startTime DateTime @default(now())
+  endTime   DateTime
+  config    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([status, endTime])
+  @@index([postId, status])
+  @@index([userId])
+}
+
+model Subscription {
+  id          String   @id @default(cuid())
+  userId      String
+  tier        String // vip | premium | merchant_vip_month | merchant_vip_quarter
+  amountCents Int // 实付金额（整数分）
+  orderId     String? // 关联 BillingOrder.id
+  startAt     DateTime @default(now())
+  endAt       DateTime
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([endAt])
+}
+
+model UserWallet {
+  userId              String   @id
+  coinBalance         Int      @default(0) // 清远币（PC）虚拟币余额
+  totalRechargedCents Int      @default(0) // 累计充值金额（整数分）
+  version             Int      @default(0) // 乐观锁版本号
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model WalletLog {
+  id           String   @id @default(cuid())
+  userId       String
+  amount       Int // 清远币变动数量（正负整数）
+  balanceAfter Int
+  tradeType    String // RECHARGE | SIGNIN_REWARD | CONSUME_TOP | CONSUME_REFRESH | CONSUME_TAG | ADMIN_ADJUST
+  relatedBizId String?
+  remark       String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+}
+
+model MerchantWallet {
+  merchantId  String   @id
+  retailCards Int      @default(0) // 购买的推广曝光卡（永久有效）
+  vipCards    Int      @default(0) // 会员赠送曝光卡（月底清零）
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+}
+
+model CardTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  type         String // ADD | DEDUCT
+  amount       Int
+  retailBefore Int
+  retailAfter  Int
+  vipBefore    Int
+  vipAfter     Int
+  reason       String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+}
+
+model RechargePackage {
+  id          Int     @id @default(autoincrement())
+  skuCode     String  @unique
+  name        String
+  priceCents  Int // 售价（整数分）
+  coinsAmount Int // 基础清远币数量
+  bonusCoins  Int     @default(0) // 赠送清远币
+  isActive    Boolean @default(true)
+}
+
+model BillingOrder {
+  id                String    @id @default(cuid())
+  outTradeNo        String    @unique // 商户全局唯一业务单号
+  userId            String
+  type              String // COIN_RECHARGE | MEMBERSHIP_VIP | MEMBERSHIP_MERCHANT | POST_QUOTA | POST_TOP | POST_REFRESH
+  skuCode           String? // 服务端定价 SKU 编码
+  amountCents       Int // 服务端计算金额（整数分，严禁信任前端传入）
+  status            String    @default("PENDING") // PENDING | AWAITING_VERIFY | PAID | REJECTED | EXPIRED
+  payChannel        String    @default("wechat_qr_manual") // wechat_qr_manual | wechat_v3 | alipay
+  payRemarkCode     String? // 6 位微信扫码付款核对码（如 QY4829）
+  paymentProofUrl   String? // 用户上传的微信付款凭证截图（私有/受控存储）
+  verifiedByAdminId String? // 核销收款的财务/超管 ID
+  verifiedAt        DateTime?
+  rejectReason      String?
+  metadata          Json?
+  expiresAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  verifiedByAdmin AdminUser? @relation(fields: [verifiedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([payRemarkCode])
+}
+
+model QuotaLedger {
+  id           String   @id @default(cuid())
+  userId       String
+  changeAmount Int
+  reason       String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+}
+
+model ValueAddedLog {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  action    String // TOP | REFRESH | TAG
+  costCents Int // 成本（整数分或等效清远币）
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([postId])
+}
+
+// ================= 签到、收藏、足迹、关注、通知与 Banner =================
+
+model UserSignInRecord {
+  userId          String    @id
+  continuousDays  Int       @default(0)
+  lastSignInDate  DateTime?
+  totalSignInDays Int       @default(0)
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId])
+  @@index([postId])
+}
+
+model Footprint {
+  id       String   @id @default(cuid())
+  userId   String
+  postId   String
+  viewedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, viewedAt])
+  @@index([postId])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String // system | review | alert | payment | chat
+  title     String
+  content   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}
+
+model Banner {
+  id        String   @id @default(cuid())
+  title     String
+  imageUrl  String
+  linkUrl   String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ================= 即时通讯与不可篡改存证链 V2 =================
+
+model ChatSession {
+  id             String    @id @default(cuid())
+  user1Id        String
+  user2Id        String
+  lastMessage    String?
+  lastSeq        Int       @default(0) // 会话内单调递增消息序号，杜绝并发存证链分叉
+  unread1        Int       @default(0)
+  unread2        Int       @default(0)
+  user1DeletedAt DateTime? // 单方软删除游标，绝不物理清空对方聊天记录与存证链
+  user2DeletedAt DateTime?
+  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime  @default(now())
+
+  messages ChatMessage[]
+
+  @@unique([user1Id, user2Id])
+  @@index([user2Id])
+  @@index([updatedAt])
+}
+
+model ChatMessage {
+  id           String    @id @default(cuid())
+  sessionId    String
+  seq          Int       @default(0) // 会话内严格递增序号
+  clientMsgId  String? // 客户端去重键，不作为全局主键
+  senderId     String
+  type         String    @default("text") // text | image | audio | post_card | system
+  content      String // AES-256-GCM 密文存储
+  isRecalled   Boolean   @default(false)
+  recalledAt   DateTime? // 撤回保留原存证密文，仅前端渲染为已撤回
+  isEncrypted  Boolean   @default(true)
+  evidenceHash String? // SHA-256 级联存证链哈希
+  mediaHash    String? // 媒体文件 SHA-256 哈希
+  createdAt    DateTime  @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, seq])
+  @@index([sessionId, clientMsgId])
+  @@index([createdAt])
+}
+
+model FriendRequest {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  message    String?
+  status     String   @default("PENDING") // PENDING | ACCEPTED | REJECTED
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  sender   User @relation("RequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("RequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([receiverId, status])
+  @@index([senderId])
+}
+
+model Friendship {
+  id        String   @id @default(cuid())
+  userId    String
+  friendId  String
+  createdAt DateTime @default(now())
+
+  user   User @relation("FriendshipUser", fields: [userId], references: [id], onDelete: Cascade)
+  friend User @relation("FriendshipFriend", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, friendId])
+}
+
+// ================= 同城动态与本地风控审核 =================
+
+model DynamicPost {
+  id            String   @id @default(cuid())
+  userId        String
+  content       String
+  images        String   @default("[]")
+  province      String?
+  city          String?
+  district      String?
+  town          String?
+  streetAddress String?
+  category      String
+  status        String   @default("PENDING_MANUAL") // PENDING_MANUAL | PUBLISHED | EXPIRED | REJECTED | TAKEN_DOWN | DELETED
+  reviewNote    String?
+  expiresAt     DateTime
+  evidenceHash  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([city, district, town])
+  @@index([userId])
+}
+
+model SensitiveWord {
+  id        String   @id @default(cuid())
+  word      String   @unique
+  category  String   @default("GENERAL") // POLITICS | TERRORISM | VIOLENCE | PORN | GAMBLING | RUMOR | PROFANITY | PERSONAL_NAME | PROHIBITED | SCAM | GENERAL
+  level     Int      @default(1) // 1=人工复审, 2=直接拦截拒绝, 3=高危拒绝+风控告警
+  createdAt DateTime @default(now())
+}
+
+model ModerationLog {
+  id           String   @id @default(cuid())
+  userId       String
+  action       String
+  content      String
+  matchedWords String
+  level        Int
+  result       String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  reporterId String
+  targetType String // POST | USER | DYNAMIC
+  targetId   String
+  reason     String
+  status     String   @default("PENDING") // PENDING | RESOLVED | INVALID
+  handledBy  String?
+  handleNote String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([reporterId])
+  @@index([targetType, targetId, status])
+  @@index([status])
+}
+
+model DeviceFingerprint {
+  deviceId  String   @id
+  isBanned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logins UserDeviceLogin[]
+}
+
+model UserDeviceLogin {
+  id          String   @id @default(cuid())
+  userId      String
+  deviceId    String
+  lastLoginAt DateTime @default(now())
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device DeviceFingerprint @relation(fields: [deviceId], references: [deviceId], onDelete: Cascade)
+
+  @@unique([userId, deviceId])
+}
+
+// ================= 独立管理后台、TOTP 双因子、RBAC 与不可篡改审计日志 =================
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  password     String // bcrypt 哈希
+  role         String    @default("auditor") // superadmin | admin | auditor | finance
+  isActive     Boolean   @default(true)
+  tokenVersion Int       @default(1) // 秒级强制踢下线版本号
+  totpSecret   String? // AES-256-GCM 加密的 Base32 TOTP 密钥
+  totpEnabled  Boolean   @default(false)
+  lastLoginAt  DateTime?
+  lastLoginIp  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  auditLogs      AdminAuditLog[]
+  kycReviews     UserKycRecord[]
+  verifiedOrders BillingOrder[]
+}
+
+enum AdminActionType {
+  BAN_USER
+  UNBAN_USER
+  TAKE_DOWN_POST
+  APPROVE_POST
+  REJECT_POST
+  UPDATE_POST
+  DELETE_POST
+  APPROVE_REAL_NAME
+  REJECT_REAL_NAME
+  REVOKE_REAL_NAME
+  APPROVE_MERCHANT
+  REJECT_MERCHANT
+  REVOKE_MERCHANT
+  CONFIRM_PAYMENT
+  REJECT_PAYMENT
+  ADJUST_COINS
+  UPDATE_CONFIG
+  FORCE_LOGOUT_ALL
+  PUBLISH_APP_VERSION
+  UPDATE_ADMIN
+}
+
+model AdminAuditLog {
+  id         String          @id @default(cuid())
+  adminId    String
+  targetType String          @default("SYSTEM") // USER | POST | KYC | MERCHANT | ORDER | CONFIG | APP_VERSION | ADMIN
+  targetId   String
+  actionType AdminActionType
+  reason     String?
+  beforeJson String?
+  afterJson  String?
+  metadata   Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime        @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([adminId, createdAt])
+  @@index([targetType, targetId])
+  @@index([actionType])
+}
+
+model SystemConfig {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model AppVersion {
+  id           String   @id @default(cuid())
+  versionName  String
+  versionCode  Int
+  downloadUrl  String
+  releaseNotes String
+  isForced     Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  fileSize     Int?
+  sha256       String? // 安全 OTA 强制校验摘要
+  md5          String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([isActive, versionCode])
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- OTA 升级 APK 下载路径 -->
+    <external-files-path
+        name="apk_downloads"
+        path="Download/" />
+    <!-- 相机拍照临时缓存路径（修复发动态拍照 FileProvider 闪退） -->
+    <cache-path
+        name="camera_cache"
+        path="." />
+</paths>

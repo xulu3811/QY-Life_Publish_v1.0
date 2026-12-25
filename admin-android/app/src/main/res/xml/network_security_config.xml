@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 管理端极严传输策略：全链路禁用明文 HTTP，且仅信任专属自签根 CA（不信任用户手动安装的抓包代理证书） -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="@raw/qylife_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

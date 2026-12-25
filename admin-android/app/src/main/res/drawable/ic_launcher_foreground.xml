@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- White crisp shield emblem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,23L30,33.5V52.2C30,68.2 40.3,82.8 54,87C67.7,82.8 78,68.2 78,52.2V33.5L54,23Z" />
+    <!-- Inner deep navy shield -->
+    <path
+        android:fillColor="#1557B0"
+        android:pathData="M54,29.5L36,37.4V51.8C36,64.2 43.8,75.5 54,79.2C64.2,75.5 72,64.2 72,51.8V37.4L54,29.5Z" />
+    <!-- Pulse / Check bolt inside shield -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M49.5,63.2L40.8,54.5L44.1,51.2L49.5,56.6L63.8,42.3L67.1,45.6L49.5,63.2Z" />
+</vector>

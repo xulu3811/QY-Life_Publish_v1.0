@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 强制全链路 HTTPS，彻底禁用明文 HTTP 流量 -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <!-- 钉扎清远同城专属 IP HTTPS 根 CA 公钥，支撑 https://43.163.203.127 安全通信 -->
+            <certificates src="@raw/qylife_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

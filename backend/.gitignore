@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+storage/
+public/uploads/
+public/apks/
+public/chat_imgs/
+public/chat_audio/
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.tgz
+*.tar.gz
+*.log
