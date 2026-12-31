@@ -29,7 +29,7 @@ import { createWsTicket, consumeWsTicket, resetLocalCacheForTests } from '../src
 import { createRateLimiter } from '../src/middleware/rateLimit.js';
 import { requireAdminRole } from '../src/middleware/auth.js';
 import { ApiError } from '../src/lib/http.js';
-import { CtyunSmsProvider, generateSecureOtp } from '../src/services/sms.js';
+import { CtyunSmsProvider, JdCloudSmsProvider, generateSecureOtp, signJdCloudRequest } from '../src/services/sms.js';
 
 test('Production env fail-fast rejects missing, short, placeholder, or reused secrets', () => {
   assert.throws(() => buildEnv({ NODE_ENV: 'production' }), /APP_JWT_SECRET/);
@@ -70,7 +70,7 @@ test('Production env fail-fast rejects missing, short, placeholder, or reused se
   assert.equal(valid.isProd, true);
   assert.equal(valid.aiModerationEnabled, false);
   assert.equal(valid.paymentMode, 'wechat_qr_manual');
-  assert.equal(valid.smsProvider, 'ctyun');
+  assert.equal(valid.smsProvider, 'jdcloud');
   assert.equal(valid.publicBaseUrl, 'https://117.72.178.31');
 });
 
@@ -248,9 +248,50 @@ test('RBAC middleware enforces 4-tier admin roles', () => {
   assert.equal((auditorErr as ApiError).status, 403);
 });
 
-test('CTYun SMS generator & config guard', async () => {
+test('JD Cloud & CTYun SMS generator, JDCLOUD2-HMAC-SHA256 signer & config guard', async () => {
   const otp = generateSecureOtp();
   assert.match(otp, /^\d{6}$/);
+
+  const jd = new JdCloudSmsProvider();
+  await assert.rejects(() => jd.sendOtp('13800138000', otp, 'auth'), /京东云短信服务尚未配置密钥或模板/);
+
+  const signed = signJdCloudRequest({
+    method: 'POST',
+    host: 'sms.jdcloud-api.com',
+    canonicalUri: '/v1/regions/cn-north-1/batchSend',
+    contentType: 'application/json',
+    body: JSON.stringify({ templateId: 'mb_test', signId: 'qm_test', phoneList: ['13800138000'], params: ['123456'] }),
+    region: 'cn-north-1',
+    service: 'sms',
+    accessKey: 'JDC_TEST_ACCESS_KEY',
+    secretKey: 'JDC_TEST_SECRET_KEY',
+    date: new Date('2026-12-31T04:00:00Z'),
+    nonce: '00000000-0000-4000-8000-000000000001',
+  });
+  assert.equal(signed['x-jdcloud-algorithm'], 'JDCLOUD2-HMAC-SHA256');
+  assert.equal(signed['x-jdcloud-date'], '20261231T040000Z');
+  assert.equal(signed['x-jdcloud-nonce'], '00000000-0000-4000-8000-000000000001');
+  assert.match(
+    signed.Authorization,
+    /^JDCLOUD2-HMAC-SHA256 Credential=JDC_TEST_ACCESS_KEY\/20261231\/cn-north-1\/sms\/jdcloud2_request, SignedHeaders=content-type;host;x-jdcloud-date;x-jdcloud-nonce, Signature=[0-9a-f]{64}$/,
+  );
+
+  // Same inputs yield identical deterministic signature
+  const signedAgain = signJdCloudRequest({
+    method: 'POST',
+    host: 'sms.jdcloud-api.com',
+    canonicalUri: '/v1/regions/cn-north-1/batchSend',
+    contentType: 'application/json',
+    body: JSON.stringify({ templateId: 'mb_test', signId: 'qm_test', phoneList: ['13800138000'], params: ['123456'] }),
+    region: 'cn-north-1',
+    service: 'sms',
+    accessKey: 'JDC_TEST_ACCESS_KEY',
+    secretKey: 'JDC_TEST_SECRET_KEY',
+    date: new Date('2026-12-31T04:00:00Z'),
+    nonce: '00000000-0000-4000-8000-000000000001',
+  });
+  assert.equal(signed.Authorization, signedAgain.Authorization);
+
   const ctyun = new CtyunSmsProvider();
   await assert.rejects(() => ctyun.sendOtp('13800138000', otp, 'login'), /中国电信短信服务未配置完整/);
 });

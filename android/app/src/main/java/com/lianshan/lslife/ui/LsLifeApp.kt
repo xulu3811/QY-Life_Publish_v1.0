@@ -296,6 +296,9 @@ fun LsLifeApp(sessionViewModel: SessionViewModel = hiltViewModel()) {
                     },
                     onForgotPasswordClick = {
                         navController.navigate(Routes.FORGOT_PASSWORD)
+                    },
+                    onOpenPrivacy = {
+                        navController.navigate(Routes.PRIVACY)
                     }
                 )
             }

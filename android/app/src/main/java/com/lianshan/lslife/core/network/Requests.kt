@@ -8,6 +8,12 @@ import kotlinx.serialization.json.JsonObject
 data class LoginRequest(val phone: String, val password: String)
 
 @Serializable
+data class SendSmsCodeRequest(val phone: String, val purpose: String = "auth")
+
+@Serializable
+data class SmsLoginRequest(val phone: String, val code: String)
+
+@Serializable
 data class RegisterRequest(val phone: String, val email: String, val password: String, val nickname: String? = null)
 
 @Serializable

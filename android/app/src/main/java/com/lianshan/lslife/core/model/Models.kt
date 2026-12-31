@@ -126,6 +126,7 @@ data class LoginResult(
     val token: String,
     val user: User,
     val refreshToken: String? = null,
+    val isNewUser: Boolean? = null,
 )
 
 

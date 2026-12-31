@@ -69,7 +69,7 @@ async function checkDeviceSafety(deviceId: string | undefined, userId?: string):
   }
 }
 
-/** POST /api/auth/send-code — 接入中国电信天翼云短信（带频控，绝不向客户端回传明文验证码） */
+/** POST /api/auth/send-code — 接入京东云文本短信（带频控与防重放，绝不向客户端回传明文验证码） */
 router.post(
   '/send-code',
   smsIpLimiter,
@@ -78,7 +78,7 @@ router.post(
     const body = z
       .object({
         phone: z.string().regex(PHONE_REGEX, '请输入正确的 11 位中国大陆手机号'),
-        purpose: z.enum(['register', 'login', 'reset_password', 'bind_phone']).default('register'),
+        purpose: z.enum(['auth', 'register', 'login', 'reset_password', 'bind_phone']).default('auth'),
       })
       .parse(req.body);
 
@@ -142,7 +142,83 @@ async function verifyAndConsumeOtp(phoneOrEmail: string, code: string, purpose: 
   });
 }
 
-/** POST /api/auth/register — 手机号注册（生产电信短信强校验，杜绝存量账号接管） */
+/** POST /api/auth/sms-login — 手机号 + 短信验证码二合一免密一键注册登录（未注册自动建号，已注册直进首页） */
+router.post(
+  '/sms-login',
+  loginLimiter,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        phone: z.string().regex(PHONE_REGEX, '请输入正确的 11 位中国大陆手机号'),
+        code: z.string().trim().regex(/^\d{6}$/, '请输入 6 位数字验证码'),
+      })
+      .parse(req.body);
+
+    const deviceId = typeof req.headers['x-device-id'] === 'string' ? req.headers['x-device-id'] : undefined;
+    await checkDeviceSafety(deviceId);
+
+    // 严格校验 purpose = 'auth'，杜绝将找回密码等其他场景验证码跨用途重放
+    await verifyAndConsumeOtp(body.phone, body.code, 'auth');
+
+    let user = await prisma.user.findUnique({ where: { phone: body.phone } });
+    let isNewUser = false;
+
+    if (user) {
+      if (user.deletedAt) {
+        throw new ApiError(403, '该账号已注销，如需重新使用请联系客服');
+      }
+      if (user.status === 'banned') {
+        throw new ApiError(403, '该账号因违规已被封禁，如有疑问请联系客服');
+      }
+    } else {
+      isNewUser = true;
+      const defaultNick = `清远用户${body.phone.slice(-4)}`;
+      try {
+        user = await prisma.user.create({
+          data: {
+            phone: body.phone,
+            email: null,
+            passwordHash: null,
+            nickname: defaultNick,
+            role: 'USER_PERSONAL',
+            status: 'active',
+            tokenVersion: 1,
+            wallet: { create: { coinBalance: 0, totalRechargedCents: 0, version: 0 } },
+          },
+        });
+      } catch (err: unknown) {
+        // 并发双击防冲突回读
+        const code = (err as { code?: string })?.code;
+        if (code === 'P2002') {
+          user = await prisma.user.findUnique({ where: { phone: body.phone } });
+          isNewUser = false;
+        } else {
+          throw err;
+        }
+      }
+      if (!user) throw new ApiError(500, '账号创建异常，请稍后重试');
+    }
+
+    await checkDeviceSafety(deviceId, user.id);
+
+    const accessToken = signAppAccessToken({ sub: user.id, phone: user.phone, tokenVersion: user.tokenVersion });
+    const refreshToken = signAppRefreshToken({ sub: user.id, tokenVersion: user.tokenVersion });
+
+    return ok(
+      res,
+      {
+        token: accessToken,
+        accessToken,
+        refreshToken,
+        isNewUser,
+        user: sanitizeUser(user as unknown as Record<string, unknown>),
+      },
+      isNewUser ? '欢迎加入清远同城' : '登录成功',
+    );
+  }),
+);
+
+/** POST /api/auth/register — 手机号注册（生产短信强校验，杜绝存量账号接管；保留兼容） */
 router.post(
   '/register',
   loginLimiter,
@@ -162,8 +238,11 @@ router.post(
     const deviceId = typeof req.headers['x-device-id'] === 'string' ? req.headers['x-device-id'] : undefined;
     await checkDeviceSafety(deviceId);
 
-    // 生产启用电信短信时必须核验短信验证码
-    if (env.smsProvider === 'ctyun' && env.ctyunSmsAccessKey) {
+    // 生产启用商业短信时必须核验短信验证码
+    if (
+      (env.smsProvider === 'jdcloud' && env.jdcloudSmsAccessKey) ||
+      (env.smsProvider === 'ctyun' && env.ctyunSmsAccessKey)
+    ) {
       if (!body.code) {
         throw new ApiError(400, '请输入 6 位短信验证码');
       }

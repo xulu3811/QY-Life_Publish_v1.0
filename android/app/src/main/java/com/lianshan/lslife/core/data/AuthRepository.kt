@@ -13,6 +13,8 @@ import com.qingyuan.lslife.core.network.safeCall
 import com.qingyuan.lslife.core.network.safeCallNullable
 import com.qingyuan.lslife.core.network.ResetPasswordRequest
 import com.qingyuan.lslife.core.network.SendEmailCodeRequest
+import com.qingyuan.lslife.core.network.SendSmsCodeRequest
+import com.qingyuan.lslife.core.network.SmsLoginRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +39,16 @@ class AuthRepository @Inject constructor(
     val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
     fun cachedMe(): User? = _currentUser.value
+
+    suspend fun sendSmsCode(phone: String, purpose: String = "auth"): Result<kotlinx.serialization.json.JsonElement?> =
+        safeCallNullable { api.sendSmsCode(SendSmsCodeRequest(phone, purpose)) }
+
+    suspend fun smsLogin(phone: String, code: String): Result<LoginResult> =
+        safeCall { api.smsLogin(SmsLoginRequest(phone, code)) }
+            .onSuccess {
+                tokenStore.saveSession(it.token, it.refreshToken)
+                _currentUser.value = it.user
+            }
 
     suspend fun register(phone: String, email: String, password: String, nickname: String? = null): Result<LoginResult> =
         safeCall { api.register(RegisterRequest(phone, email, password, nickname)) }

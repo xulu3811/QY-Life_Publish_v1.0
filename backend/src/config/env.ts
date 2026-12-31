@@ -12,7 +12,7 @@ const FORBIDDEN_SECRET_PATTERNS = [
   '123456',
 ];
 
-export type SmsProviderType = 'ctyun' | 'dev_console';
+export type SmsProviderType = 'jdcloud' | 'ctyun' | 'dev_console';
 export type PaymentModeType = 'wechat_qr_manual' | 'wechat_v3';
 
 export function resolveSecret(
@@ -89,8 +89,9 @@ export function buildEnv(rawEnv: NodeJS.ProcessEnv = process.env) {
     ? rawEnv.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
     : defaultOrigins;
 
-  const smsProviderRaw = (rawEnv.SMS_PROVIDER ?? (isProd ? 'ctyun' : 'dev_console')).trim().toLowerCase();
-  const smsProvider: SmsProviderType = smsProviderRaw === 'ctyun' ? 'ctyun' : 'dev_console';
+  const smsProviderRaw = (rawEnv.SMS_PROVIDER ?? (isProd ? 'jdcloud' : 'dev_console')).trim().toLowerCase();
+  const smsProvider: SmsProviderType =
+    smsProviderRaw === 'jdcloud' ? 'jdcloud' : smsProviderRaw === 'ctyun' ? 'ctyun' : 'dev_console';
 
   const paymentModeRaw = (rawEnv.PAYMENT_MODE ?? 'wechat_qr_manual').trim().toLowerCase();
   const paymentMode: PaymentModeType = paymentModeRaw === 'wechat_v3' ? 'wechat_v3' : 'wechat_qr_manual';
@@ -146,8 +147,14 @@ export function buildEnv(rawEnv: NodeJS.ProcessEnv = process.env) {
     adminGatewaySecret,
     adminAllowedCertFps,
 
-    // SMS (China Telecom CTYun default)
+    // SMS (JD Cloud SMS default in production; CTYun kept as fallback)
     smsProvider,
+    jdcloudSmsRegion: (rawEnv.JDCLOUD_SMS_REGION ?? 'cn-north-1').trim(),
+    jdcloudSmsEndpoint: (rawEnv.JDCLOUD_SMS_ENDPOINT ?? 'https://sms.jdcloud-api.com').trim().replace(/\/+$/, ''),
+    jdcloudSmsAccessKey: (rawEnv.JDCLOUD_SMS_ACCESS_KEY ?? '').trim(),
+    jdcloudSmsSecretKey: (rawEnv.JDCLOUD_SMS_SECRET_KEY ?? '').trim(),
+    jdcloudSmsSignId: (rawEnv.JDCLOUD_SMS_SIGN_ID ?? '').trim(),
+    jdcloudSmsTemplateId: (rawEnv.JDCLOUD_SMS_TEMPLATE_ID ?? '').trim(),
     ctyunSmsEndpoint: rawEnv.CTYUN_SMS_ENDPOINT ?? 'https://sms-global.ctapi.ctyun.cn/sms/api/v1',
     ctyunSmsAccessKey: rawEnv.CTYUN_SMS_ACCESS_KEY ?? '',
     ctyunSmsSecretKey: rawEnv.CTYUN_SMS_SECRET_KEY ?? '',

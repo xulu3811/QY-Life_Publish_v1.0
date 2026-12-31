@@ -22,7 +22,13 @@ interface ApiService {
     @GET("categories/{id}/schema")
     suspend fun getCategorySchema(@Path("id") id: String): ApiEnvelope<CategorySchemaResponse>
 
-    // 鉴权（手机号+密码；短信暂未开通）
+    // 鉴权（默认手机号+短信验证码二合一免密一键注册登录，保留密码登录兼容）
+    @POST("auth/send-code")
+    suspend fun sendSmsCode(@Body body: SendSmsCodeRequest): ApiEnvelope<kotlinx.serialization.json.JsonElement?>
+
+    @POST("auth/sms-login")
+    suspend fun smsLogin(@Body body: SmsLoginRequest): ApiEnvelope<LoginResult>
+
     @POST("auth/register")
     suspend fun register(@Body body: RegisterRequest): ApiEnvelope<LoginResult>
 
