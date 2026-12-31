@@ -17,8 +17,8 @@ test('Chat message type normalizer maps uppercase/lowercase & aliases without de
 });
 
 test('Chat session preview formats image, voice, location, and post_card JSON cleanly', () => {
-  assert.equal(buildSessionPreview('image', 'https://43.163.203.127/uploads/a.webp'), '[图片]');
-  assert.equal(buildSessionPreview('audio', 'https://43.163.203.127/uploads/a.m4a|5'), '[语音消息]');
+  assert.equal(buildSessionPreview('image', 'https://117.72.178.31/uploads/a.webp'), '[图片]');
+  assert.equal(buildSessionPreview('audio', 'https://117.72.178.31/uploads/a.m4a|5'), '[语音消息]');
   assert.equal(buildSessionPreview('location', '{"lat":24.5,"lng":112.1}'), '[位置]');
   assert.equal(
     buildSessionPreview(

@@ -80,7 +80,7 @@ export function buildEnv(rawEnv: NodeJS.ProcessEnv = process.env) {
     throw new Error('[Security] Production startup aborted: CHAT_SECRET_KEY must be independent from JWT secrets.');
   }
 
-  const publicBaseUrl = (rawEnv.PUBLIC_BASE_URL ?? 'https://43.163.203.127').trim().replace(/\/+$/, '');
+  const publicBaseUrl = (rawEnv.PUBLIC_BASE_URL ?? 'https://117.72.178.31').trim().replace(/\/+$/, '');
   const defaultOrigins = isProd
     ? [publicBaseUrl]
     : [publicBaseUrl, 'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4000'];

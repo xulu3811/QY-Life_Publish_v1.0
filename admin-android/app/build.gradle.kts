@@ -54,9 +54,9 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"https://43.163.203.127/api/\"")
-            buildConfigField("String", "WS_BASE_URL", "\"wss://43.163.203.127/ws\"")
-            buildConfigField("String", "PIN_HOST", "\"43.163.203.127\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://117.72.178.31/api/\"")
+            buildConfigField("String", "WS_BASE_URL", "\"wss://117.72.178.31/ws\"")
+            buildConfigField("String", "PIN_HOST", "\"117.72.178.31\"")
             buildConfigField("String", "PIN_CA_SHA256", "\"sha256/OyP+eIvqzUgN+9h63iaJBrpkgfsvjIEvXiNNSpF3P4Q=\"")
             buildConfigField("String", "PIN_LEAF_SHA256", "\"sha256/3MzPm7cb00X1jHaPzTy5TAkgUny7Blf6LZNAXPH8Um8=\"")
         }
@@ -65,9 +65,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "API_BASE_URL", "\"https://43.163.203.127/api/\"")
-            buildConfigField("String", "WS_BASE_URL", "\"wss://43.163.203.127/ws\"")
-            buildConfigField("String", "PIN_HOST", "\"43.163.203.127\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://117.72.178.31/api/\"")
+            buildConfigField("String", "WS_BASE_URL", "\"wss://117.72.178.31/ws\"")
+            buildConfigField("String", "PIN_HOST", "\"117.72.178.31\"")
             buildConfigField("String", "PIN_CA_SHA256", "\"sha256/OyP+eIvqzUgN+9h63iaJBrpkgfsvjIEvXiNNSpF3P4Q=\"")
             buildConfigField("String", "PIN_LEAF_SHA256", "\"sha256/3MzPm7cb00X1jHaPzTy5TAkgUny7Blf6LZNAXPH8Um8=\"")
         }

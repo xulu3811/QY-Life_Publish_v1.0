@@ -57,16 +57,16 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"https://43.163.203.127/api/\"")
-            buildConfigField("String", "WS_BASE_URL", "\"wss://43.163.203.127/ws\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://117.72.178.31/api/\"")
+            buildConfigField("String", "WS_BASE_URL", "\"wss://117.72.178.31/ws\"")
         }
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "API_BASE_URL", "\"https://43.163.203.127/api/\"")
-            buildConfigField("String", "WS_BASE_URL", "\"wss://43.163.203.127/ws\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://117.72.178.31/api/\"")
+            buildConfigField("String", "WS_BASE_URL", "\"wss://117.72.178.31/ws\"")
         }
     }
 

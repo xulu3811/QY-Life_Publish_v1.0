@@ -115,7 +115,7 @@ test('Alert engine triggers SERVER and SERVICE fault alerts accurately based on 
     nginx: {
       active: true,
       status: 'active',
-      tls: { available: true, subject: 'CN=43.163.203.127', issuer: 'CA', san: 'IP:43.163.203.127', validFrom: '', validTo: '', daysRemaining: 5 },
+      tls: { available: true, subject: 'CN=117.72.178.31', issuer: 'CA', san: 'IP:117.72.178.31', validFrom: '', validTo: '', daysRemaining: 5 },
     },
     realtime: { onlineUsers: 1, onlineAdmins: 1, totalSockets: 2 },
     http: { totalRequests: 100, window15mRequests: 40, window15m2xx: 36, window15m4xx: 0, window15m5xx: 4, error5xxRatePct: 10, avgLatencyMs: 50, p95LatencyMs: 200, recentSlowCount: 0 },
@@ -196,7 +196,7 @@ test('Alert engine produces zero false positives for healthy low-heap process an
     nginx: {
       active: true,
       status: 'active',
-      tls: { available: true, subject: 'CN=43.163.203.127', issuer: 'CA', san: 'IP:43.163.203.127', validFrom: '', validTo: '', daysRemaining: 824 },
+      tls: { available: true, subject: 'CN=117.72.178.31', issuer: 'CA', san: 'IP:117.72.178.31', validFrom: '', validTo: '', daysRemaining: 824 },
     },
     realtime: { onlineUsers: 1, onlineAdmins: 1, totalSockets: 2 },
     http: { totalRequests: 50, window15mRequests: 30, window15m2xx: 30, window15m4xx: 0, window15m5xx: 0, error5xxRatePct: 0, avgLatencyMs: 6, p95LatencyMs: 40, recentSlowCount: 0 },

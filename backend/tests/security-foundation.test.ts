@@ -71,7 +71,7 @@ test('Production env fail-fast rejects missing, short, placeholder, or reused se
   assert.equal(valid.aiModerationEnabled, false);
   assert.equal(valid.paymentMode, 'wechat_qr_manual');
   assert.equal(valid.smsProvider, 'ctyun');
-  assert.equal(valid.publicBaseUrl, 'https://43.163.203.127');
+  assert.equal(valid.publicBaseUrl, 'https://117.72.178.31');
 });
 
 test('Dual-track JWT strictly isolates app access, app refresh, admin, and private file tokens', () => {

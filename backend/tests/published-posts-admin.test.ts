@@ -40,7 +40,7 @@ const SAMPLE_POST: ExistingPostForPatch = {
   streetAddress: '人民一路 10 号',
   contactPhone: '13800138000',
   contactWechat: 'qyveg',
-  images: '["https://43.163.203.127/uploads/a.jpg","https://43.163.203.127/uploads/b.jpg"]',
+  images: '["https://117.72.178.31/uploads/a.jpg","https://117.72.178.31/uploads/b.jpg"]',
   marketingHook: null,
   reviewNote: null,
   isTop: false,
@@ -134,7 +134,7 @@ test('buildPostUpdatePatch converts prices, updates textHash, handles images rem
     listingType: 'SERVICE',
     priceType: 'EXACT',
     price: 12.5,
-    images: ['https://43.163.203.127/uploads/a.jpg'],
+    images: ['https://117.72.178.31/uploads/a.jpg'],
     isTop: true,
     topScope: 'DISTRICT',
     isFeatured: true,
@@ -147,7 +147,7 @@ test('buildPostUpdatePatch converts prices, updates textHash, handles images rem
   assert.equal(data.title, '清远农家直供 时令有机蔬菜');
   assert.equal(data.priceCents, 1250);
   assert.equal(data.priceMinCents, null);
-  assert.equal(data.images, '["https://43.163.203.127/uploads/a.jpg"]');
+  assert.equal(data.images, '["https://117.72.178.31/uploads/a.jpg"]');
   assert.equal(data.isTop, true);
   assert.equal(data.topScope, 'DISTRICT');
   assert.ok(data.topExpireAt instanceof Date && data.topExpireAt.getTime() > now.getTime());

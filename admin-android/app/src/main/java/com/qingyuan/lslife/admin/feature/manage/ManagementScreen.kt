@@ -1150,7 +1150,7 @@ private fun OtaManageBody(state: ManageUiState, viewModel: ManageViewModel) {
     val scheme = MaterialTheme.colorScheme
     var versionName by remember { mutableStateOf("") }
     var versionCode by remember { mutableStateOf("") }
-    var downloadUrl by remember { mutableStateOf("https://43.163.203.127/releases/") }
+    var downloadUrl by remember { mutableStateOf("https://117.72.178.31/apks/") }
     var sha256 by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var forced by remember { mutableStateOf(false) }

@@ -38,7 +38,7 @@ import javax.inject.Inject
 private const val PREFS_NAME = "ota_prefs"
 private const val KEY_LAST_DIALOG_SHOWN_AT = "last_dialog_shown_at"
 private const val TWENTY_FOUR_HOURS_MS = 24L * 60L * 60L * 1000L
-private const val PUBLIC_BROWSER_DOWNLOAD_PAGE = "https://43.163.203.127/download"
+private const val PUBLIC_BROWSER_DOWNLOAD_PAGE = "https://117.72.178.31/download"
 
 /**
  * 商业级应用内安全 OTA 升级 ViewModel：
